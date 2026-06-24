@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>Space Shooter | Space Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ============================================================
+       1. RESET & ROOT VARIABLES
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #010912;
+      --cyan:      #00d4ff;
+      --green:     #00ff88;
+      --orange:    #ff6b35;
+      --red:       #ff3355;
+      --purple:    #a855f7;
+      --yellow:    #ffd700;
+      --text:      #dce8f5;
+      --muted:     #4a6a88;
+      --card:      #071525;
+      --border:    rgba(0,212,255,0.25);
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--text);
+      touch-action: none;
+      user-select: none;
+    }
+
+    /* ============================================================
+       2. SCREENS (start / game / gameover / leaderboard)
+    ============================================================ */
+    .screen {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 10;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .screen.hidden {
+      opacity: 0; pointer-events: none;
+      transform: scale(0.96);
+    }
+
+    /* ============================================================
+       3. CANVAS
+    ============================================================ */
+    #gameCanvas {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+    }
+
+    /* ============================================================
+       4. START SCREEN
+    ============================================================ */
+    #startScreen {
+      background: radial-gradient(ellipse at 50% 30%, rgba(0,100,200,0.18) 0%, transparent 70%),
+                  radial-gradient(ellipse at 80% 80%, rgba(168,85,247,0.1) 0%, transparent 60%),
+                  var(--bg);
+      gap: 0;
+    }
+
+    .logo-wrap {
+      text-align: center;
+      margin-bottom: 32px;
+      animation: logoIn 1s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+
+    @keyframes logoIn {
+      from { opacity:0; transform: translateY(-40px) scale(0.8); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+
+    .logo-rocket {
+      font-size: 72px;
+      display: block;
+      animation: rocketFloat 2.5s ease-in-out infinite;
+      filter: drop-shadow(0 0 20px rgba(0,212,255,0.6));
+    }
+
+    @keyframes rocketFloat {
+      0%,100% { transform: translateY(0) rotate(-5deg); }
+      50%      { transform: translateY(-14px) rotate(5deg); }
+    }
+
+    .logo-title {
+      font-family: 'Orbitron', monospace;
+      font-weight: 900;
+      font-size: clamp(28px,8vw,48px);
+      letter-spacing: 4px;
+      background: linear-gradient(135deg, #00d4ff, #0066ff, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 20px rgba(0,212,255,0.4));
+    }
+
+    .logo-sub {
+      font-size: 13px;
+      letter-spacing: 4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* Difficulty selector */
+    .diff-wrap {
+      display: flex; gap: 10px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.8s 0.3s ease both;
+    }
+
+    .diff-btn {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.25s;
+      min-width: 90px;
+    }
+
+    .diff-btn:hover, .diff-btn.active {
+      border-color: var(--cyan);
+      background: rgba(0,212,255,0.1);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0,212,255,0.2);
+    }
+
+    .diff-btn .diff-icon { font-size: 24px; display: block; }
+    .diff-btn .diff-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--cyan);
+      margin-top: 4px;
+    }
+    .diff-btn .diff-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* Start button */
+    .start-btn {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,100,255,0.2));
+      border: 2px solid var(--cyan);
+      color: var(--cyan);
+      padding: 16px 48px;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+      animation: fadeUp 0.8s 0.5s ease both;
+    }
+
+    .start-btn::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(0,212,255,0.3), rgba(0,100,255,0.3));
+      opacity: 0; transition: opacity 0.3s;
+    }
+
+    .start-btn:hover::before { opacity: 1; }
+    .start-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 36px rgba(0,212,255,0.35);
+    }
+    .start-btn:active { transform: scale(0.97); }
+
+    /* High score preview */
+    .hs-preview {
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 1px;
+      animation: fadeUp 0.8s 0.7s ease both;
+    }
+
+    .hs-preview span { color: var(--yellow); font-weight: 700; font-family: 'Orbitron', monospace; }
+
+    /* Back to space tracker */
+    .back-link {
+      position: fixed;
+      bottom: 20px; left: 50%; transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: none;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      transition: color 0.3s;
+      animation: fadeUp 0.8s 0.9s ease both;
+    }
+    .back-link:hover { color: var(--cyan); }
+
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(20px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    /* ============================================================
+       5. HUD (in-game overlay)
+    ============================================================ */
+    #hud {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
+      background: linear-gradient(to bottom, rgba(1,9,24,0.85), transparent);
+      pointer-events: none;
+    }
+
+    #hud.hidden { display: none; }
+
+    .hud-block {
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    .hud-label {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .hud-val {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(16px, 5vw, 22px);
+      font-weight: 700;
+      color: var(--cyan);
+      line-height: 1;
+    }
+
+    .hud-val.lives { color: var(--red); }
+    .hud-val.level-val { color: var(--green); }
+
+    /* Combo flash */
+    #comboFlash {
+      position: fixed;
+      top: 70px; left: 50%; transform: translateX(-50%);
+      font-family: 'Orbitron', monospace;
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--yellow);
+      text-shadow: 0 0 20px var(--yellow);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 6;
+      transition: opacity 0.3s;
+      letter-spacing: 2px;
+      white-space: nowrap;
+    }
+
+    /* Shield bar */
+    #shieldBar {
+      position: fixed;
+      bottom: 130px; left: 50%; transform: translateX(-50%);
+      width: min(300px, 70vw);
+      height: 4px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 4px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    #shieldFill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      border-radius: 4px;
+      transition: width 0.2s;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* ============================================================
+       6. CONTROLS (mobile)
+    ============================================================ */
+    #controls {
+      position: fixed;
+      bottom: 20px; left: 0; right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px;
+      z-index: 5;
+    }
+
+    #controls.hidden { display: none; }
+
+    .ctrl-group { display: flex; gap: 10px; }
+
+    .ctrl-btn {
+      width: 58px; height: 58px;
+      border-radius: 50%;
+      border: 2px solid;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: rgba(1,9,24,0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      touch-action: none;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      transform: scale(0.88);
+    }
+
+    #btnLeft  { border-color: rgba(0,212,255,0.4); color: var(--cyan); }
+    #btnRight { border-color: rgba(0,212,255,0.4); color: var(--cyan); }
+    #btnLeft:active, #btnLeft.pressed   { background: rgba(0,212,255,0.2); box-shadow: 0 0 16px rgba(0,212,255,0.4); }
+    #btnRight:active, #btnRight.pressed { background: rgba(0,212,255,0.2); box-shadow: 0 0 16px rgba(0,212,255,0.4); }
+
+    #btnFire {
+      width: 70px; height: 70px;
+      border-color: rgba(255,107,53,0.5); color: var(--orange);
+      font-size: 28px;
+    }
+    #btnFire:active, #btnFire.pressed {
+      background: rgba(255,107,53,0.25);
+      box-shadow: 0 0 20px rgba(255,107,53,0.5);
+    }
+
+    #btnShield {
+      width: 52px; height: 52px;
+      border-color: rgba(168,85,247,0.4); color: var(--purple);
+      font-size: 20px;
+    }
+    #btnShield:active, #btnShield.pressed {
+      background: rgba(168,85,247,0.2);
+      box-shadow: 0 0 16px rgba(168,85,247,0.4);
+    }
+
+    /* Pause btn */
+    #btnPause {
+      position: fixed;
+      top: 12px; right: 16px;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: rgba(1,9,24,0.7);
+      color: var(--muted);
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      z-index: 8;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+    }
+
+    #btnPause:hover { border-color: var(--cyan); color: var(--cyan); }
+    #btnPause.hidden { display: none; }
+
+    /* ============================================================
+       7. PAUSE SCREEN
+    ============================================================ */
+    #pauseScreen {
+      background: rgba(1,9,24,0.92);
+      backdrop-filter: blur(12px);
+      gap: 20px;
+    }
+
+    .pause-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--cyan);
+      letter-spacing: 4px;
+    }
+
+    .menu-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      padding: 14px 36px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s;
+      min-width: 200px;
+      text-align: center;
+    }
+
+    .menu-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(0,212,255,0.08);
+      transform: translateY(-2px);
+    }
+
+    /* ============================================================
+       8. GAME OVER SCREEN
+    ============================================================ */
+    #gameOverScreen {
+      background: radial-gradient(ellipse at 50% 40%, rgba(255,51,85,0.12) 0%, transparent 65%),
+                  rgba(1,9,24,0.95);
+      backdrop-filter: blur(10px);
+      gap: 16px;
+    }
+
+    .go-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(28px,8vw,44px);
+      font-weight: 900;
+      color: var(--red);
+      letter-spacing: 4px;
+      text-shadow: 0 0 30px rgba(255,51,85,0.5);
+      animation: shake 0.5s ease;
+    }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-8px); }
+      40%     { transform: translateX(8px); }
+      60%     { transform: translateX(-6px); }
+      80%     { transform: translateX(6px); }
+    }
+
+    .go-stats {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 240px;
+    }
+
+    .go-stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .go-stat-label { color: var(--muted); letter-spacing: 1px; }
+    .go-stat-val {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--cyan);
+    }
+
+    .go-stat-val.best { color: var(--yellow); }
+    .go-stat-val.new-record {
+      color: var(--yellow);
+      animation: pulse-glow 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse-glow {
+      0%,100% { text-shadow: 0 0 10px var(--yellow); }
+      50%      { text-shadow: 0 0 25px var(--yellow); }
+    }
+
+    .new-record-badge {
+      font-size: 11px;
+      background: rgba(255,215,0,0.15);
+      border: 1px solid rgba(255,215,0,0.4);
+      color: var(--yellow);
+      padding: 2px 10px;
+      border-radius: 20px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .go-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .go-btn {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 13px 24px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s;
+      border: 1.5px solid;
+    }
+
+    .go-btn-primary {
+      background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,100,255,0.2));
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .go-btn-primary:hover {
+      background: linear-gradient(135deg, rgba(0,212,255,0.35), rgba(0,100,255,0.35));
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,212,255,0.3);
+    }
+
+    .go-btn-secondary {
+      background: var(--card);
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    .go-btn-secondary:hover {
+      border-color: var(--muted);
+      transform: translateY(-2px);
+    }
+
+    /* ============================================================
+       9. LEADERBOARD SCREEN
+    ============================================================ */
+    #lbScreen {
+      background: rgba(1,9,24,0.95);
+      backdrop-filter: blur(12px);
+      gap: 16px;
+      padding: 20px;
+    }
+
+    .lb-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--yellow);
+      letter-spacing: 3px;
+    }
+
+    .lb-list {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .lb-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .lb-item:nth-child(1) { border-color: rgba(255,215,0,0.4); }
+    .lb-item:nth-child(2) { border-color: rgba(192,192,192,0.3); }
+    .lb-item:nth-child(3) { border-color: rgba(205,127,50,0.3); }
+
+    .lb-rank {
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 900;
+      width: 28px;
+      text-align: center;
+    }
+
+    .lb-item:nth-child(1) .lb-rank { color: var(--yellow); }
+    .lb-item:nth-child(2) .lb-rank { color: #c0c0c0; }
+    .lb-item:nth-child(3) .lb-rank { color: #cd7f32; }
+
+    .lb-info { flex: 1; }
+    .lb-diff { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+    .lb-score {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--cyan);
+    }
+
+    .lb-empty {
+      color: var(--muted);
+      font-size: 14px;
+      letter-spacing: 1px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* ============================================================
+       10. EXPLOSION & PARTICLES (canvas-based, CSS for labels)
+    ============================================================ */
+    .score-pop {
+      position: fixed;
+      font-family: 'Orbitron', monospace;
+      font-weight: 900;
+      font-size: 20px;
+      color: var(--yellow);
+      text-shadow: 0 0 12px var(--yellow);
+      pointer-events: none;
+      z-index: 7;
+      animation: scorePop 0.8s ease forwards;
+    }
+
+    @keyframes scorePop {
+      0%   { opacity:1; transform: translateY(0) scale(1); }
+      100% { opacity:0; transform: translateY(-60px) scale(1.3); }
+    }
+
+    /* ============================================================
+       11. POWER-UP LABELS
+    ============================================================ */
+    .powerup-toast {
+      position: fixed;
+      top: 80px; left: 50%; transform: translateX(-50%);
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      padding: 8px 20px;
+      border-radius: 20px;
+      pointer-events: none;
+      z-index: 7;
+      animation: toastIn 2s ease forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes toastIn {
+      0%   { opacity:0; transform: translateX(-50%) translateY(-10px); }
+      15%  { opacity:1; transform: translateX(-50%) translateY(0); }
+      75%  { opacity:1; }
+      100% { opacity:0; }
+    }
+
+    .toast-triple  { background:rgba(0,255,136,0.15); border:1px solid var(--green); color:var(--green); }
+    .toast-shield  { background:rgba(168,85,247,0.15); border:1px solid var(--purple); color:var(--purple); }
+    .toast-slow    { background:rgba(0,212,255,0.15); border:1px solid var(--cyan); color:var(--cyan); }
+    .toast-bomb    { background:rgba(255,107,53,0.15); border:1px solid var(--orange); color:var(--orange); }
+
+    /* ============================================================
+       12. SCREEN FLASH
+    ============================================================ */
+    #screenFlash {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      opacity: 0;
+    }
+
+    /* ============================================================
+       13. LEVEL UP BANNER
+    ============================================================ */
+    #levelBanner {
+      position: fixed;
+      top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(22px, 6vw, 36px);
+      font-weight: 900;
+      color: var(--green);
+      text-shadow: 0 0 30px var(--green);
+      pointer-events: none;
+      z-index: 8;
+      opacity: 0;
+      letter-spacing: 4px;
+      white-space: nowrap;
+    }
+
+    /* ============================================================
+       14. SCROLLBAR
+    ============================================================ */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<!-- ===== CANVAS ===== -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden">
+  <div class="hud-block">
+    <span class="hud-label">SCORE</span>
+    <span class="hud-val" id="hudScore">0</span>
+  </div>
+  <div class="hud-block">
+    <span class="hud-label">LEVEL</span>
+    <span class="hud-val level-val" id="hudLevel">1</span>
+  </div>
+  <div class="hud-block">
+    <span class="hud-label">JONLAR</span>
+    <span class="hud-val lives" id="hudLives">❤️❤️❤️</span>
+  </div>
+</div>
+
+<!-- Shield bar -->
+<div id="shieldBar" style="display:none"><div id="shieldFill" style="width:100%"></div></div>
+
+<!-- Combo flash -->
+<div id="comboFlash"></div>
+
+<!-- Level banner -->
+<div id="levelBanner"></div>
+
+<!-- Screen flash -->
+<div id="screenFlash"></div>
+
+<!-- Pause button -->
+<button id="btnPause" class="hidden">⏸</button>
+
+<!-- ===== START SCREEN ===== -->
+<div id="startScreen" class="screen">
+  <div class="logo-wrap">
+    <span class="logo-rocket">🚀</span>
+    <div class="logo-title">SPACE SHOOTER</div>
+    <div class="logo-sub">Koinot himoyachisi</div>
+  </div>
+
+  <div class="diff-wrap">
+    <div class="diff-btn active" data-diff="easy">
+      <span class="diff-icon">⭐</span>
+      <div class="diff-name">OSON</div>
+      <div class="diff-desc">Yangi boshlovchi</div>
+    </div>
+    <div class="diff-btn" data-diff="medium">
+      <span class="diff-icon">⭐⭐</span>
+      <div class="diff-name">O'RTA</div>
+      <div class="diff-desc">Tajribali</div>
+    </div>
+    <div class="diff-btn" data-diff="hard">
+      <span class="diff-icon">⭐⭐⭐</span>
+      <div class="diff-name">QIYIN</div>
+      <div class="diff-desc">Usta</div>
+    </div>
+  </div>
+
+  <button class="start-btn" id="startBtn">🚀 BOSHLASH</button>
+
+  <div class="hs-preview" id="hsPreview">
+    🏆 Rekord: <span id="hsVal">0</span>
+  </div>
+
+  <a href="index.html" class="back-link">← Space Tracker ga qaytish</a>
+</div>
+
+<!-- ===== PAUSE SCREEN ===== -->
+<div id="pauseScreen" class="screen hidden">
+  <div class="pause-title">⏸ PAUZA</div>
+  <button class="menu-btn" id="resumeBtn">▶ DAVOM ETISH</button>
+  <button class="menu-btn" id="restartFromPauseBtn">🔄 QAYTA BOSHLASH</button>
+  <button class="menu-btn" id="menuFromPauseBtn">🏠 BOSH MENYU</button>
+</div>
+
+<!-- ===== GAME OVER SCREEN ===== -->
+<div id="gameOverScreen" class="screen hidden">
+  <div class="go-title">GAME OVER</div>
+  <div class="go-stats">
+    <div class="go-stat-row">
+      <span class="go-stat-label">BALL</span>
+      <span class="go-stat-val" id="goScore">0</span>
+    </div>
+    <div class="go-stat-row">
+      <span class="go-stat-label">DARAJA</span>
+      <span class="go-stat-val" id="goLevel">1</span>
+    </div>
+    <div class="go-stat-row">
+      <span class="go-stat-label">YO'Q QILINDI</span>
+      <span class="go-stat-val" id="goKills">0</span>
+    </div>
+    <div class="go-stat-row">
+      <span class="go-stat-label">REKORD</span>
+      <span class="go-stat-val best" id="goBest">0</span>
+    </div>
+  </div>
+  <div id="newRecordBadge" style="display:none" class="new-record-badge">🏆 YANGI REKORD!</div>
+  <div class="go-btns">
+    <button class="go-btn go-btn-primary" id="goRetryBtn">🔄 QAYTA</button>
+    <button class="go-btn go-btn-secondary" id="goLbBtn">🏆 REKORDLAR</button>
+    <button class="go-btn go-btn-secondary" id="goMenuBtn">🏠 MENYU</button>
+  </div>
+</div>
+
+<!-- ===== LEADERBOARD SCREEN ===== -->
+<div id="lbScreen" class="screen hidden">
+  <div class="lb-title">🏆 REKORDLAR</div>
+  <div class="lb-list" id="lbList"></div>
+  <button class="menu-btn" id="lbBackBtn" style="margin-top:8px">← ORQAGA</button>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<div id="controls" class="hidden">
+  <div class="ctrl-group">
+    <button class="ctrl-btn" id="btnLeft">◀</button>
+    <button class="ctrl-btn" id="btnRight">▶</button>
+  </div>
+  <button class="ctrl-btn" id="btnFire">🔥</button>
+  <button class="ctrl-btn" id="btnShield">🛡️</button>
+</div>
+
+<!-- ===================================================
+     JAVASCRIPT
+=================================================== -->
+<script>
+'use strict';
+
+/* ============================================================
+   A. CONSTANTS & CONFIG
+============================================================ */
+const DIFF_CONFIG = {
+  easy:   { asteroidSpeed: 1.2, spawnRate: 90,  bulletSpeed: 8, lives: 5, scoreMulti: 1   },
+  medium: { asteroidSpeed: 2.0, spawnRate: 65,  bulletSpeed: 9, lives: 3, scoreMulti: 1.5 },
+  hard:   { asteroidSpeed: 3.2, spawnRate: 40,  bulletSpeed: 10,lives: 2, scoreMulti: 2.5 }
+};
+
+const POWERUP_TYPES = ['triple', 'shield', 'slow', 'bomb'];
+const POWERUP_COLORS = { triple:'#00ff88', shield:'#a855f7', slow:'#00d4ff', bomb:'#ff6b35' };
+const POWERUP_ICONS  = { triple:'3x', shield:'🛡', slow:'❄', bomb:'💥' };
+
+const STAR_COUNT   = 180;
+const TRAIL_LENGTH = 18;
+
+/* ============================================================
+   B. STATE
+============================================================ */
+let canvas, ctx, W, H;
+let gameState  = 'start'; // start | playing | paused | gameover
+let difficulty = 'easy';
+let cfg;
+
+// Game objects
+let rocket, bullets, asteroids, particles, powerups, explosions;
+
+// Scores
+let score, level, kills, combo, comboTimer;
+let lives, shieldActive, shieldTimer, tripleActive, tripleTimer, slowActive, slowTimer;
+let frameCount, spawnCounter;
+let stars = [];
+let keys  = {};
+let leftPressed = false, rightPressed = false, firePressed = false;
+let fireInterval = null;
+
+/* ============================================================
+   C. INIT CANVAS
+============================================================ */
+function initCanvas() {
+  canvas = document.getElementById('gameCanvas');
+  ctx    = canvas.getContext('2d');
+  resize();
+  window.addEventListener('resize', resize);
+}
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+
+/* ============================================================
+   D. STAR FIELD
+============================================================ */
+function initStars() {
+  stars = [];
+  for (let i = 0; i < STAR_COUNT; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.8 + 0.2,
+      brightness: Math.random(),
+      speed: Math.random() * 0.3 + 0.05,
+      twinkleSpeed: Math.random() * 0.03 + 0.01,
+      twinklePhase: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function drawStars(dt) {
+  stars.forEach(s => {
+    s.twinklePhase += s.twinkleSpeed;
+    const alpha = 0.3 + 0.7 * (Math.sin(s.twinklePhase) * 0.5 + 0.5) * s.brightness;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+    ctx.fill();
+
+    // Slow scroll
+    s.y += s.speed;
+    if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+  });
+}
+
+/* ============================================================
+   E. ROCKET
+============================================================ */
+function initRocket() {
+  rocket = {
+    x: W / 2,
+    y: H - 100,
+    w: 32, h: 48,
+    speed: 5.5,
+    trail: [],
+    thrustAnim: 0,
+    invincible: 0,
+    blinkTimer: 0
+  };
+}
+
+function drawRocket() {
+  if (rocket.invincible > 0) {
+    rocket.invincible--;
+    rocket.blinkTimer++;
+    if (rocket.blinkTimer % 6 < 3) return;
+  }
+
+  const { x, y, w, h } = rocket;
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Engine glow
+  const glowSize = 18 + Math.sin(rocket.thrustAnim) * 6;
+  const glowGrad = ctx.createRadialGradient(0, h/2+10, 0, 0, h/2+10, glowSize);
+  glowGrad.addColorStop(0, 'rgba(255,140,0,0.7)');
+  glowGrad.addColorStop(0.5, 'rgba(255,80,0,0.3)');
+  glowGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, h/2+10, glowSize*0.6, glowSize, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // Flame
+  ctx.beginPath();
+  ctx.moveTo(-8, h/2);
+  ctx.lineTo(0, h/2 + 14 + Math.sin(rocket.thrustAnim*2)*5);
+  ctx.lineTo(8, h/2);
+  ctx.fillStyle = `rgba(255,${100+Math.sin(rocket.thrustAnim)*60},0,0.9)`;
+  ctx.fill();
+
+  // Body
+  const bodyGrad = ctx.createLinearGradient(-w/2, 0, w/2, 0);
+  bodyGrad.addColorStop(0, '#1a3a5c');
+  bodyGrad.addColorStop(0.3, '#2a5a8c');
+  bodyGrad.addColorStop(0.7, '#1e4a7a');
+  bodyGrad.addColorStop(1, '#0f2a4a');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, -h/2);
+  ctx.lineTo(w/2, h/4);
+  ctx.lineTo(w/2-4, h/2);
+  ctx.lineTo(-w/2+4, h/2);
+  ctx.lineTo(-w/2, h/4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.moveTo(-4, -h/2+4);
+  ctx.lineTo(4, -h/2+4);
+  ctx.lineTo(6, h/4);
+  ctx.lineTo(-6, h/4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cockpit
+  const cockpitGrad = ctx.createRadialGradient(-3, -h/4, 0, 0, -h/4, 10);
+  cockpitGrad.addColorStop(0, 'rgba(0,212,255,0.9)');
+  cockpitGrad.addColorStop(1, 'rgba(0,100,200,0.4)');
+  ctx.fillStyle = cockpitGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, -h/4, 7, 9, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // Wing left
+  ctx.fillStyle = '#0d2a4a';
+  ctx.beginPath();
+  ctx.moveTo(-w/2, h/4);
+  ctx.lineTo(-w/2-14, h/2+8);
+  ctx.lineTo(-w/2+4, h/2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wing right
+  ctx.beginPath();
+  ctx.moveTo(w/2, h/4);
+  ctx.lineTo(w/2+14, h/2+8);
+  ctx.lineTo(w/2-4, h/2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Shield circle
+  if (shieldActive) {
+    const sa = (shieldTimer % 60) / 60;
+    ctx.beginPath();
+    ctx.arc(0, 0, 38, 0, Math.PI*2);
+    ctx.strokeStyle = `rgba(168,85,247,${0.4 + sa*0.4})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const shGrad = ctx.createRadialGradient(0,0,20,0,0,38);
+    shGrad.addColorStop(0, 'transparent');
+    shGrad.addColorStop(1, `rgba(168,85,247,${0.08 + sa*0.06})`);
+    ctx.fillStyle = shGrad;
+    ctx.fill();
+  }
+
+  ctx.restore();
+  rocket.thrustAnim += 0.15;
+}
+
+function moveRocket() {
+  const spd = rocket.speed + level * 0.2;
+  if ((keys['ArrowLeft'] || keys['a'] || leftPressed) && rocket.x - rocket.w/2 > 0)
+    rocket.x -= spd;
+  if ((keys['ArrowRight'] || keys['d'] || rightPressed) && rocket.x + rocket.w/2 < W)
+    rocket.x += spd;
+
+  // Trail
+  rocket.trail.unshift({ x: rocket.x, y: rocket.y });
+  if (rocket.trail.length > TRAIL_LENGTH) rocket.trail.pop();
+}
+
+function drawRocketTrail() {
+  rocket.trail.forEach((p, i) => {
+    const alpha = (1 - i/TRAIL_LENGTH) * 0.35;
+    const radius = (1 - i/TRAIL_LENGTH) * 5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y + 20, radius, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(0,212,255,${alpha})`;
+    ctx.fill();
+  });
+}
+
+/* ============================================================
+   F. BULLETS
+============================================================ */
+function shoot() {
+  const bspd = cfg.bulletSpeed;
+  if (tripleActive) {
+    bullets.push({ x: rocket.x-12, y: rocket.y-20, vy:-bspd, vx:-0.5, w:3, h:14 });
+    bullets.push({ x: rocket.x,    y: rocket.y-24, vy:-bspd, vx:0,    w:3, h:14 });
+    bullets.push({ x: rocket.x+12, y: rocket.y-20, vy:-bspd, vx:0.5,  w:3, h:14 });
+  } else {
+    bullets.push({ x: rocket.x, y: rocket.y-24, vy:-bspd, vx:0, w:3, h:14 });
+  }
+}
+
+function updateBullets() {
+  bullets = bullets.filter(b => b.y > -20);
+  bullets.forEach(b => { b.x += b.vx; b.y += b.vy; });
+}
+
+function drawBullets() {
+  bullets.forEach(b => {
+    // Glow
+    ctx.shadowColor = '#00d4ff';
+    ctx.shadowBlur  = 10;
+    ctx.fillStyle   = '#00d4ff';
+    ctx.fillRect(b.x - b.w/2, b.y - b.h/2, b.w, b.h);
+
+    // Core
+    ctx.shadowBlur  = 0;
+    ctx.fillStyle   = '#fff';
+    ctx.fillRect(b.x - 1, b.y - b.h/2, 2, b.h*0.6);
+    ctx.shadowBlur  = 0;
+  });
+}
+
+/* ============================================================
+   G. ASTEROIDS
+============================================================ */
+const AST_SHAPES = [
+  [0,-1, 0.6,-0.7, 1,-0.2, 0.8,0.5, 0.3,1, -0.4,0.9, -1,0.3, -0.9,-0.5],
+  [0,-1, 0.7,-0.5, 1,0.1, 0.5,0.8, -0.2,1, -0.8,0.6, -1,-0.1, -0.6,-0.7],
+  [0.2,-1, 0.8,-0.4, 1,0.3, 0.6,1, -0.1,0.9, -0.7,0.5, -1,-0.2, -0.5,-0.8]
+];
+
+function spawnAsteroid() {
+  const size = 16 + Math.random() * 28;
+  const shape = AST_SHAPES[Math.floor(Math.random() * AST_SHAPES.length)];
+  const spd = (cfg.asteroidSpeed + level * 0.18) * (slowActive ? 0.38 : 1);
+  asteroids.push({
+    x: Math.random() * (W - 80) + 40,
+    y: -size,
+    r: size,
+    vx: (Math.random() - 0.5) * 1.5,
+    vy: spd + Math.random() * 0.6,
+    rot: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.06,
+    shape,
+    hp: size > 32 ? 2 : 1,
+    color: `hsl(${20 + Math.random()*30},${40+Math.random()*30}%,${30+Math.random()*20}%)`
+  });
+}
+
+function drawAsteroid(a) {
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.rotate(a.rot);
+  ctx.beginPath();
+  const pts = a.shape;
+  ctx.moveTo(pts[0]*a.r, pts[1]*a.r);
+  for (let i=2; i<pts.length; i+=2)
+    ctx.lineTo(pts[i]*a.r, pts[i+1]*a.r);
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(0,0,0, 0,0,a.r);
+  grad.addColorStop(0, lightenColor(a.color, 30));
+  grad.addColorStop(1, a.color);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Crack if hp=1 (was 2)
+  if (a.hp === 1 && a.r > 32) {
+    ctx.strokeStyle = 'rgba(255,100,50,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-a.r*0.3, -a.r*0.2);
+    ctx.lineTo(a.r*0.1, a.r*0.3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function updateAsteroids() {
+  asteroids.forEach(a => {
+    a.x += a.vx;
+    a.y += a.vy * (slowActive ? 0.38 : 1);
+    a.rot += a.rotSpeed;
+    if (a.x < -a.r*2) a.x = W + a.r;
+    if (a.x > W+a.r*2) a.x = -a.r;
+  });
+  asteroids = asteroids.filter(a => a.y < H + a.r*2);
+}
+
+/* ============================================================
+   H. POWERUPS
+============================================================ */
+function spawnPowerup() {
+  if (Math.random() > 0.006) return;
+  const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+  powerups.push({
+    x: Math.random() * (W-80) + 40,
+    y: -20,
+    vy: 1.4,
+    type,
+    r: 16,
+    pulse: 0
+  });
+}
+
+function drawPowerups() {
+  powerups.forEach(p => {
+    p.pulse += 0.08;
+    const glow = 8 + Math.sin(p.pulse) * 4;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    // Outer ring
+    ctx.beginPath();
+    ctx.arc(0, 0, p.r + glow*0.4, 0, Math.PI*2);
+    ctx.strokeStyle = POWERUP_COLORS[p.type] + '55';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Circle
+    ctx.beginPath();
+    ctx.arc(0, 0, p.r, 0, Math.PI*2);
+    ctx.fillStyle = POWERUP_COLORS[p.type] + '33';
+    ctx.fill();
+    ctx.strokeStyle = POWERUP_COLORS[p.type];
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Icon
+    ctx.fillStyle = POWERUP_COLORS[p.type];
+    ctx.font = `bold 13px Orbitron, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(POWERUP_ICONS[p.type], 0, 0);
+    ctx.restore();
+  });
+}
+
+function updatePowerups() {
+  powerups.forEach(p => { p.y += p.vy; });
+  powerups = powerups.filter(p => p.y < H + 30);
+}
+
+/* ============================================================
+   I. PARTICLES & EXPLOSIONS
+============================================================ */
+function spawnExplosion(x, y, color, count = 18) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd   = Math.random() * 4 + 1;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd,
+      r:  Math.random() * 3 + 1,
+      life: 1,
+      decay: Math.random() * 0.025 + 0.015,
+      color
+    });
+  }
+}
+
+function updateParticles() {
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.06;
+    p.life -= p.decay;
+    p.r  *= 0.97;
+  });
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* ============================================================
+   J. COLLISION DETECTION
+============================================================ */
+function checkCollisions() {
+  // Bullets vs Asteroids
+  for (let bi = bullets.length-1; bi >= 0; bi--) {
+    const b = bullets[bi];
+    for (let ai = asteroids.length-1; ai >= 0; ai--) {
+      const a = asteroids[ai];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (Math.sqrt(dx*dx + dy*dy) < a.r * 0.85) {
+        bullets.splice(bi, 1);
+        a.hp--;
+        if (a.hp <= 0) {
+          // Split large asteroids
+          if (a.r > 28) {
+            for (let s=0; s<2; s++) {
+              asteroids.push({
+                x: a.x + (Math.random()-0.5)*20,
+                y: a.y + (Math.random()-0.5)*20,
+                r: a.r * 0.52,
+                vx: (Math.random()-0.5)*3,
+                vy: a.vy * 0.9 + Math.random()*0.5,
+                rot: Math.random()*Math.PI*2,
+                rotSpeed: (Math.random()-0.5)*0.08,
+                shape: a.shape,
+                hp: 1,
+                color: a.color
+              });
+            }
+          }
+          spawnExplosion(a.x, a.y, a.color, a.r > 28 ? 28 : 16);
+          asteroids.splice(ai, 1);
+          addScore(10 * cfg.scoreMulti, a.x, a.y);
+          kills++;
+          combo++;
+          clearTimeout(comboTimer);
+          comboTimer = setTimeout(() => { combo = 0; }, 2000);
+          showCombo();
+        } else {
+          spawnExplosion(a.x, a.y, '#ff8844', 8);
+        }
+        break;
+      }
+    }
+  }
+
+  // Asteroids vs Rocket
+  if (rocket.invincible > 0) return;
+  for (let ai = asteroids.length-1; ai >= 0; ai--) {
+    const a = asteroids[ai];
+    const dx = rocket.x - a.x, dy = rocket.y - a.y;
+    if (Math.sqrt(dx*dx + dy*dy) < a.r * 0.7 + 16) {
+      if (shieldActive) {
+        shieldActive = false;
+        spawnExplosion(a.x, a.y, '#a855f7', 20);
+        asteroids.splice(ai, 1);
+        flashScreen('rgba(168,85,247,0.3)');
+      } else {
+        spawnExplosion(rocket.x, rocket.y, '#00d4ff', 24);
+        spawnExplosion(a.x, a.y, a.color, 20);
+        asteroids.splice(ai, 1);
+        lives--;
+        combo = 0;
+        rocket.invincible = 120;
+        flashScreen('rgba(255,51,85,0.4)');
+        updateHUD();
+        if (lives <= 0) {
+          setTimeout(endGame, 400);
+          return;
+        }
+      }
+    }
+  }
+
+  // Powerups vs Rocket
+  for (let pi = powerups.length-1; pi >= 0; pi--) {
+    const p = powerups[pi];
+    const dx = rocket.x - p.x, dy = rocket.y - p.y;
+    if (Math.sqrt(dx*dx + dy*dy) < p.r + 20) {
+      applyPowerup(p.type);
+      spawnExplosion(p.x, p.y, POWERUP_COLORS[p.type], 14);
+      powerups.splice(pi, 1);
+    }
+  }
+}
+
+function applyPowerup(type) {
+  const labels = { triple:'3X OTISH!', shield:'QALQON!', slow:'VAQT SEKINLASHDI!', bomb:'BARCHASI YO\'Q!' };
+  showToast(labels[type], 'toast-'+type);
+
+  if (type === 'triple') {
+    tripleActive = true;
+    clearTimeout(tripleTimer);
+    tripleTimer = setTimeout(() => { tripleActive = false; }, 6000);
+  } else if (type === 'shield') {
+    shieldActive = true;
+    shieldTimer  = 300;
+    document.getElementById('shieldBar').style.display = 'block';
+  } else if (type === 'slow') {
+    slowActive = true;
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(() => { slowActive = false; }, 7000);
+  } else if (type === 'bomb') {
+    asteroids.forEach(a => {
+      spawnExplosion(a.x, a.y, a.color, 12);
+      addScore(10 * cfg.scoreMulti, a.x, a.y);
+      kills++;
+    });
+    asteroids = [];
+    flashScreen('rgba(255,107,53,0.35)');
+  }
+}
+
+/* ============================================================
+   K. SCORING & LEVEL
+============================================================ */
+function addScore(pts, x, y) {
+  const bonus = combo > 3 ? combo * 0.5 : 1;
+  const total = Math.round(pts * bonus);
+  score += total;
+  updateHUD();
+  showScorePop(total, x, y - 20);
+  checkLevel();
+}
+
+function checkLevel() {
+  const newLevel = Math.floor(score / 500) + 1;
+  if (newLevel > level) {
+    level = newLevel;
+    showLevelBanner();
+    updateHUD();
+  }
+}
+
+function updateHUD() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudLevel').textContent = level;
+  const hearts = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, cfg.lives - lives));
+  document.getElementById('hudLives').textContent = hearts;
+}
+
+/* ============================================================
+   L. VISUAL EFFECTS
+============================================================ */
+function showScorePop(pts, x, y) {
+  const el = document.createElement('div');
+  el.className = 'score-pop';
+  el.textContent = '+' + pts;
+  el.style.left = `${Math.min(Math.max(x, 30), W-60)}px`;
+  el.style.top  = `${Math.max(y, 30)}px`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+function showCombo() {
+  if (combo < 3) return;
+  const el = document.getElementById('comboFlash');
+  el.textContent = `COMBO x${combo}! 🔥`;
+  el.style.opacity = '1';
+  el.style.color = combo > 7 ? '#ff3355' : combo > 5 ? '#ff6b35' : '#ffd700';
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => { el.style.opacity = '0'; }, 1200);
+}
+
+function showLevelBanner() {
+  const el = document.getElementById('levelBanner');
+  el.textContent = `DARAJA ${level}! 🚀`;
+  el.style.animation = 'none';
+  el.offsetHeight;
+  el.style.animation = 'levelAnim 2s ease forwards';
+  if (!document.getElementById('levelKeyframe')) {
+    const s = document.createElement('style');
+    s.id = 'levelKeyframe';
+    s.textContent = `@keyframes levelAnim {
+      0%   { opacity:0; transform:translate(-50%,-50%) scale(0.5); }
+      20%  { opacity:1; transform:translate(-50%,-50%) scale(1.1); }
+      70%  { opacity:1; transform:translate(-50%,-50%) scale(1); }
+      100% { opacity:0; transform:translate(-50%,-50%) scale(0.9); }
+    }`;
+    document.head.appendChild(s);
+  }
+}
+
+function flashScreen(color) {
+  const el = document.getElementById('screenFlash');
+  el.style.background = color;
+  el.style.opacity = '1';
+  el.style.transition = 'none';
+  requestAnimationFrame(() => {
+    el.style.transition = 'opacity 0.4s ease';
+    el.style.opacity = '0';
+  });
+}
+
+function showToast(msg, cls) {
+  const old = document.querySelector('.powerup-toast');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = `powerup-toast ${cls}`;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2000);
+}
+
+/* ============================================================
+   M. BACKGROUND — NEBULA
+============================================================ */
+function drawBackground() {
+  ctx.fillStyle = '#010912';
+  ctx.fillRect(0, 0, W, H);
+
+  // Nebula gradient
+  const ng = ctx.createRadialGradient(W*0.3, H*0.2, 0, W*0.3, H*0.2, W*0.5);
+  ng.addColorStop(0, 'rgba(0,60,180,0.055)');
+  ng.addColorStop(1, 'transparent');
+  ctx.fillStyle = ng;
+  ctx.fillRect(0, 0, W, H);
+
+  const ng2 = ctx.createRadialGradient(W*0.8, H*0.7, 0, W*0.8, H*0.7, W*0.4);
+  ng2.addColorStop(0, 'rgba(168,85,247,0.04)');
+  ng2.addColorStop(1, 'transparent');
+  ctx.fillStyle = ng2;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/* ============================================================
+   N. GAME LOOP
+============================================================ */
+function gameLoop() {
+  if (gameState !== 'playing') return;
+
+  drawBackground();
+  drawStars();
+
+  frameCount++;
+  spawnCounter++;
+
+  // Spawn asteroids
+  const rate = Math.max(20, cfg.spawnRate - level * 3);
+  if (spawnCounter >= rate) {
+    spawnAsteroid();
+    spawnCounter = 0;
+  }
+
+  // Spawn powerups
+  spawnPowerup();
+
+  // Shield timer
+  if (shieldActive && shieldTimer > 0) {
+    shieldTimer--;
+    document.getElementById('shieldFill').style.width = (shieldTimer/300*100) + '%';
+    if (shieldTimer <= 0) {
+      shieldActive = false;
+      document.getElementById('shieldBar').style.display = 'none';
+    }
+  }
+
+  moveRocket();
+  updateBullets();
+  updateAsteroids();
+  updatePowerups();
+  updateParticles();
+  checkCollisions();
+
+  drawRocketTrail();
+  drawParticles();
+  drawPowerups();
+  asteroids.forEach(a => drawAsteroid(a));
+  drawBullets();
+  drawRocket();
+
+  requestAnimationFrame(gameLoop);
+}
+
+/* ============================================================
+   O. GAME FLOW
+============================================================ */
+function startGame() {
+  cfg        = DIFF_CONFIG[difficulty];
+  score      = 0;
+  level      = 1;
+  kills      = 0;
+  combo      = 0;
+  frameCount = 0;
+  spawnCounter = 0;
+  bullets    = [];
+  asteroids  = [];
+  particles  = [];
+  powerups   = [];
+  shieldActive = false;
+  shieldTimer  = 0;
+  tripleActive = false;
+  slowActive   = false;
+  lives = cfg.lives;
+
+  initRocket();
+  initStars();
+  updateHUD();
+
+  showScreen(null);
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('controls').classList.remove('hidden');
+  document.getElementById('btnPause').classList.remove('hidden');
+  document.getElementById('shieldBar').style.display = 'none';
+
+  gameState = 'playing';
+  gameLoop();
+}
+
+function pauseGame() {
+  if (gameState !== 'playing') return;
+  gameState = 'paused';
+  document.getElementById('btnPause').textContent = '▶';
+  showScreen('pauseScreen');
+}
+
+function resumeGame() {
+  gameState = 'playing';
+  document.getElementById('btnPause').textContent = '⏸';
+  showScreen(null);
+  gameLoop();
+}
+
+function endGame() {
+  gameState = 'gameover';
+  clearFireInterval();
+
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  document.getElementById('btnPause').classList.add('hidden');
+
+  document.getElementById('goScore').textContent = score;
+  document.getElementById('goLevel').textContent  = level;
+  document.getElementById('goKills').textContent  = kills;
+
+  const best = saveScore(score, difficulty);
+  document.getElementById('goBest').textContent = best;
+
+  const isNew = score >= best && score > 0;
+  document.getElementById('newRecordBadge').style.display = isNew ? 'block' : 'none';
+
+  showScreen('gameOverScreen');
+}
+
+function goMenu() {
+  gameState = 'start';
+  clearFireInterval();
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls').classList.add('hidden');
+  document.getElementById('btnPause').classList.add('hidden');
+  document.getElementById('shieldBar').style.display = 'none';
+  updateHsPreview();
+  showScreen('startScreen');
+
+  // Redraw stars on start screen
+  initStars();
+  function animStart() {
+    if (gameState !== 'start') return;
+    drawBackground();
+    drawStars();
+    requestAnimationFrame(animStart);
+  }
+  animStart();
+}
+
+/* ============================================================
+   P. LEADERBOARD (localStorage)
+============================================================ */
+function saveScore(sc, diff) {
+  const key = 'spaceShooterScores';
+  let scores = JSON.parse(localStorage.getItem(key) || '[]');
+  const existing = scores.find(s => s.diff === diff);
+  const best = existing ? Math.max(existing.score, sc) : sc;
+  scores = scores.filter(s => s.diff !== diff);
+  scores.push({ diff, score: best, date: new Date().toLocaleDateString() });
+  scores.sort((a,b) => b.score - a.score);
+  if (scores.length > 10) scores = scores.slice(0, 10);
+  localStorage.setItem(key, JSON.stringify(scores));
+  return best;
+}
+
+function getScores() {
+  return JSON.parse(localStorage.getItem('spaceShooterScores') || '[]');
+}
+
+function showLeaderboard(backScreen) {
+  const scores = getScores();
+  const list   = document.getElementById('lbList');
+  const medals = ['🥇','🥈','🥉'];
+  const diffNames = { easy:'⭐ OSON', medium:'⭐⭐ O\'RTA', hard:'⭐⭐⭐ QIYIN' };
+
+  if (scores.length === 0) {
+    list.innerHTML = '<div class="lb-empty">Hali rekord yo\'q 😊<br>O\'yin o\'ynab rekord qo\'ying!</div>';
+  } else {
+    list.innerHTML = scores.slice(0,5).map((s,i) => `
+      <div class="lb-item">
+        <div class="lb-rank">${medals[i] || (i+1)}</div>
+        <div class="lb-info">
+          <div class="lb-diff">${diffNames[s.diff] || s.diff}</div>
+        </div>
+        <div class="lb-score">${s.score.toLocaleString()}</div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('lbBackBtn').onclick = () => {
+    showScreen(backScreen || 'startScreen');
+  };
+  showScreen('lbScreen');
+}
+
+function updateHsPreview() {
+  const scores = getScores();
+  const best   = scores.length ? Math.max(...scores.map(s=>s.score)) : 0;
+  document.getElementById('hsVal').textContent = best.toLocaleString();
+}
+
+/* ============================================================
+   Q. SCREEN MANAGER
+============================================================ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  if (id) document.getElementById(id).classList.remove('hidden');
+}
+
+/* ============================================================
+   R. INPUT HANDLING
+============================================================ */
+function clearFireInterval() {
+  if (fireInterval) { clearInterval(fireInterval); fireInterval = null; }
+}
+
+function setupInput() {
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === ' ' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (gameState === 'playing' && !fireInterval) {
+        shoot();
+        fireInterval = setInterval(shoot, 220);
+      }
+    }
+    if (e.key === 'Escape' || e.key === 'p') {
+      if (gameState === 'playing') pauseGame();
+      else if (gameState === 'paused') resumeGame();
+    }
+    if (e.key === 's' || e.key === 'S') {
+      if (gameState === 'playing') applyPowerup('shield');
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    keys[e.key] = false;
+    if (e.key === ' ' || e.key === 'ArrowUp') clearFireInterval();
+  });
+
+  // Mobile controls
+  function btnPress(btn, onStart, onEnd) {
+    btn.addEventListener('touchstart', e => { e.preventDefault(); btn.classList.add('pressed'); onStart(); }, { passive:false });
+    btn.addEventListener('touchend',   e => { e.preventDefault(); btn.classList.remove('pressed'); onEnd && onEnd(); }, { passive:false });
+    btn.addEventListener('mousedown',  () => { btn.classList.add('pressed'); onStart(); });
+    btn.addEventListener('mouseup',    () => { btn.classList.remove('pressed'); onEnd && onEnd(); });
+  }
+
+  btnPress(document.getElementById('btnLeft'),
+    () => { leftPressed  = true; },
+    () => { leftPressed  = false; }
+  );
+
+  btnPress(document.getElementById('btnRight'),
+    () => { rightPressed = true; },
+    () => { rightPressed = false; }
+  );
+
+  btnPress(document.getElementById('btnFire'),
+    () => {
+      if (gameState !== 'playing') return;
+      shoot();
+      if (!fireInterval) fireInterval = setInterval(() => { if (gameState==='playing') shoot(); }, 220);
+    },
+    () => clearFireInterval()
+  );
+
+  btnPress(document.getElementById('btnShield'),
+    () => { if (gameState==='playing') applyPowerup('shield'); },
+    null
+  );
+
+  // Pause
+  document.getElementById('btnPause').addEventListener('click', () => {
+    if (gameState === 'playing') pauseGame();
+    else if (gameState === 'paused') resumeGame();
+  });
+
+  // Difficulty selector
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficulty = btn.dataset.diff;
+      updateHsPreview();
+    });
+  });
+
+  // Buttons
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('resumeBtn').addEventListener('click', resumeGame);
+  document.getElementById('restartFromPauseBtn').addEventListener('click', startGame);
+  document.getElementById('menuFromPauseBtn').addEventListener('click', goMenu);
+  document.getElementById('goRetryBtn').addEventListener('click', startGame);
+  document.getElementById('goMenuBtn').addEventListener('click', goMenu);
+  document.getElementById('goLbBtn').addEventListener('click', () => showLeaderboard('gameOverScreen'));
+
+  // Swipe to move
+  let touchStartX = null;
+  canvas.addEventListener('touchstart', e => {
+    touchStartX = e.touches[0].clientX;
+  }, { passive:true });
+  canvas.addEventListener('touchmove', e => {
+    if (touchStartX === null || gameState !== 'playing') return;
+    const dx = e.touches[0].clientX - touchStartX;
+    rocket.x = Math.max(rocket.w/2, Math.min(W - rocket.w/2, rocket.x + dx * 0.8));
+    touchStartX = e.touches[0].clientX;
+  }, { passive:true });
+}
+
+/* ============================================================
+   S. UTILITIES
+============================================================ */
+function lightenColor(hsl, amount) {
+  return hsl.replace(/(\d+)%\)/, m => {
+    const val = parseInt(m) + amount;
+    return Math.min(val, 90) + '%)';
+  });
+}
+
+/* ============================================================
+   T. BOOT
+============================================================ */
+function boot() {
+  initCanvas();
+  initStars();
+  setupInput();
+  updateHsPreview();
+
+  // Animate start screen background
+  function animStart() {
+    if (gameState !== 'start') return;
+    drawBackground();
+    drawStars();
+    requestAnimationFrame(animStart);
+  }
+  animStart();
+}
+
+boot();
+</script>
+</body>
+</html>
